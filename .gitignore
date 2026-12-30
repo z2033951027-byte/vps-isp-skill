@@ -1,0 +1,12 @@
+*
+!*/
+!/.gitignore
+!/README.md
+!/LICENSE
+!/skills/vps-isp/SKILL.md
+!/skills/vps-isp/assets/server.json
+!/skills/vps-isp/assets/client.yaml
+!/skills/vps-isp/references/deploy.md
+!/skills/vps-isp/references/options.md
+!/skills/vps-isp/references/verify.md
+!/tests/loopback.py

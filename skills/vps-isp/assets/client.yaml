@@ -1,0 +1,15 @@
+mixed-port: 17880
+allow-lan: false
+mode: rule
+log-level: warning
+proxies:
+  - name: ISP
+    type: anytls
+    server: access.example.com
+    port: 18443
+    sni: access.example.com
+    password: "REPLACE_ACCESS_SECRET"
+    skip-cert-verify: false
+    udp: false
+rules:
+  - MATCH,ISP

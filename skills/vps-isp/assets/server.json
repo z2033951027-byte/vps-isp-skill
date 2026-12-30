@@ -1,0 +1,35 @@
+{
+  "log": {"level": "warn"},
+  "dns": {
+    "servers": [{"type": "local", "tag": "system"}],
+    "final": "system"
+  },
+  "inbounds": [{
+    "type": "anytls", "tag": "access",
+    "listen": "127.0.0.1", "listen_port": 18443,
+    "users": [{"name": "client", "password": "REPLACE_ACCESS_SECRET"}],
+    "tls": {
+      "enabled": true,
+      "certificate_path": "server.crt",
+      "key_path": "server.key"
+    }
+  }],
+  "outbounds": [{
+    "type": "http", "tag": "isp",
+    "server": "192.0.2.10", "server_port": 8443,
+    "username": "REPLACE_ISP_USER", "password": "REPLACE_ISP_SECRET",
+    "tls": {"enabled": true, "server_name": "gateway.example.com"}
+  }],
+  "route": {
+    "rules": [
+      {"network": "udp", "action": "reject"},
+      {"domain_suffix": ["localhost", "local", "internal", "home.arpa"], "action": "reject"},
+      {"action": "resolve", "strategy": "ipv4_only"},
+      {"ip_is_private": true, "action": "reject"},
+      {"ip_cidr": ["0.0.0.0/8", "100.64.0.0/10", "169.254.0.0/16", "192.0.2.0/24", "198.18.0.0/15", "224.0.0.0/3", "::/0"], "action": "reject"},
+      {"ip_cidr": ["0.0.0.0/0"], "action": "route", "outbound": "isp"},
+      {"action": "reject"}
+    ],
+    "final": "isp"
+  }
+}
