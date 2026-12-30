@@ -1,19 +1,25 @@
 ---
 name: vps-isp
-description: 在有管理授权的 Linux VPS 上配置 AnyTLS 入口和 ISP HTTPS CONNECT 出口，或评估 Hysteria 2 双出口、网站共用 443、私有订阅。适用于新建、迁移、排查出口不符或延迟、验证断线保护与回滚。
+description: 通过 SSH 自动部署 Linux VPS 的 AnyTLS 入口，接入 HTTPS、HTTP 或 SOCKS5 ISP 出口，生成 Mihomo 配置并验收或撤回，或评估 Hysteria 2 双出口、网站共用 443、私有订阅。适用于新建、迁移、排查出口不符或延迟、验证断线保护与回滚。
 ---
 
 # VPS 接入 ISP 出口
 
 先确认用户要方案、只读诊断、隔离试验还是上线。只读时不重载服务、不改选中节点、不启动定时任务。先说明预期流量路径和失败时的行为。
 
-## 选择路径
+## 2.0 默认路径
 
-- 常规 TCP 业务使用 [部署步骤](references/deploy.md) 和 [服务端](assets/server.json)、[客户端](assets/client.yaml) 模板。客户端只持入口密码，VPS 通过 TLS 连接上游 HTTP 代理。上游不可用时连接失败。
+用户只有 VPS 和 ISP 信息时，优先读 [自动部署与恢复](references/automation.md)，使用随附的 [部署器](scripts/vps_isp.py)。不要求额外域名。先核对授权和现有服务，在技能根目录执行 plan。用户在自己的终端执行 install 并通过隐藏输入录入凭据。不要让用户将秘密发到对话，也不要让模型代填 INSTALL。系统不满足条件时改给手动路线，不降低 SSH 或证书安全要求。
+
+自动路径独立安装，使用自签证书指纹、ISP 出站 DoH 和本地订阅文件。上游明文、监听公网和移除服务须分别确认。遇到提交结果不明先 recover。只在获准撤销且本地记录匹配时用 rollback。别把下方手动模板覆盖到自动服务。
+
+## 其他路径
+
+- 手动单独配置 HTTPS 网关时使用 [部署步骤](references/deploy.md) 和 [服务端](assets/server.json)、[客户端](assets/client.yaml) 模板。客户端只持入口密码，VPS 通过 TLS 连接上游 HTTP 代理。上游不可用时连接失败。
 - 若要 UDP 入口、区分原生与 ISP 出口、保留已有网站或分发配置，按需读 [可选架构](references/options.md)。先确认协议。普通 HTTP CONNECT 无法承载任意 UDP。若供应商只提供 SOCKS5 或明文 HTTP，不要套用 HTTPS 模板。
 - 只查延迟、断线或出口变化时直接读 [验收与排错](references/verify.md)，不要求重新部署。
 
-## 执行顺序
+## 执行与验收原则
 
 1. 由现有配置确认系统版本、入口域名与证书、可用端口、上游协议与授权方式、预期出口范围、DNS 要求及共用业务。仅补问缺失项。请用户在受控环境放置秘密，聊天只传文件引用。拒绝记录完整 IP、私钥、订阅链接和认证头。
 2. 记录原网站响应、监听、服务状态、客户端选择和回滚方式。保留管理会话。备份受影响的配置、权限和规则，在隔离目录试还原。无可靠回滚时停在演练。

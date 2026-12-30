@@ -10,3 +10,6 @@
 !/skills/vps-isp/references/options.md
 !/skills/vps-isp/references/verify.md
 !/tests/loopback.py
+!/skills/vps-isp/scripts/vps_isp.py
+!/tests/deploy.py
+!/skills/vps-isp/references/automation.md

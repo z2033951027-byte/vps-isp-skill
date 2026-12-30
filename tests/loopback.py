@@ -4,19 +4,26 @@ import base64
 import hashlib
 import json
 import os
+import shutil
 import socket
 import socketserver
 import ssl
 import subprocess as sp
+import sys
 import tempfile
 import threading
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 assets = Path(__file__).resolve().parents[1] / "skills/vps-isp/assets"
 if not __debug__:
     raise RuntimeError("Run without -O")
 seen = []
+sys.path.insert(0, str(assets.parent / "scripts"))
+import vps_isp as deploy
+
+v2 = "--v2" in sys.argv
 
 
 def getport():
@@ -73,6 +80,23 @@ def run():
     m.socket = ctx.wrap_socket(m.socket, server_side=True)
     threading.Thread(target=m.serve_forever, daemon=True).start()
     cfg = json.loads((assets / "server.json").read_text())
+    if v2:
+        cfg = deploy.settings(
+            cfg,
+            {
+                "host": "198.51.100.21",
+                "gateway": "gateway.example.com",
+                "kind": "https",
+                "user": "REPLACE_ISP_USER",
+                "password": "REPLACE_ISP_SECRET",
+                "gateway_port": m.server_address[1],
+            },
+            "127.0.0.1",
+            18443,
+            "REPLACE_ACCESS_SECRET",
+        )
+        cfg["inbounds"][0]["listen"] = "127.0.0.1"
+        cfg["dns"]["final"] = "system"
     o = cfg["outbounds"][0]
     o.update(server="127.0.0.1", server_port=m.server_address[1])
     o["tls"]["certificate_path"] = "server.crt"
@@ -83,6 +107,7 @@ def run():
             "predefined": {
                 "test.example.com": "203.0.113.9",
                 "invalid.example.com": "127.0.0.1",
+                "self.example.com": "198.51.100.21",
             },
         }
     ]
@@ -95,6 +120,27 @@ def run():
     sb = sp.Popen(["sing-box", "run", "-c", "srv.json"])
     try:
         time.sleep(0.5)
+        if v2:
+            # Real sing-box self-check client with an isolated HTTP response.
+            Path("sing-box").symlink_to(shutil.which("sing-box"))
+            check_client = deploy.profile(
+                "192.0.2.20", s, "REPLACE_ACCESS_SECRET", Path("server.crt").read_text()
+            )
+            Path("client.yaml").write_text(json.dumps(check_client))
+            original_run = deploy.run
+
+            def local_echo(*command):
+                assert command[-1] == "https://api.ipify.org"
+                assert (
+                    original_run(*command[:-1], "http://test.example.com/") == b"MOCK"
+                )
+                return b"1.1.1.1"
+
+            with patch.object(deploy, "run", local_echo):
+                deploy.probe(Path.cwd(), "1.1.1.1")
+            assert seen == [b"CONNECT 203.0.113.9:80 HTTP/1.1\r\n"]
+            seen.clear()
+            print("PASS check client")
         for mode in ["ok", "badpass", "badpin", "offline"]:
             if mode == "offline":
                 m.shutdown()
@@ -113,6 +159,17 @@ def run():
                     + '"',
                 )
             )
+            if v2:
+                client = deploy.profile(
+                    "127.0.0.1",
+                    s,
+                    "REPLACE_ACCESS_SECRET",
+                    Path("server.crt").read_text(),
+                )
+                client["mixed-port"] = p
+                if mode == "badpin":
+                    client["proxies"][0]["fingerprint"] = "a" * 64
+                c = json.dumps(client)
             Path("cli.yaml").write_text(
                 c.replace("REPLACE_ACCESS_SECRET", "BAD") if mode == "badpass" else c
             )
@@ -136,6 +193,7 @@ def run():
                         "169.254.169.254",
                         "10.0.0.1",
                         "invalid.example.com",
+                        *(["self.example.com"] if v2 else []),
                     ]
                     if mode == "ok"
                     else ["203.0.113.9"]
